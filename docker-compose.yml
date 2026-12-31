@@ -98,7 +98,7 @@ services:
 
   # Optional: only started with "docker compose --profile tracing up".
   otel-collector:
-    image: otel/opentelemetry-collector-contrib:0.140.0
+    image: otel/opentelemetry-collector-contrib:0.167.0
     profiles: ["tracing"]
     command: ["--config=/etc/otelcol-contrib/config.yaml"]
     volumes:
