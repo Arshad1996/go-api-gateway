@@ -17,7 +17,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags "-s -w" -o /out/gateway
  && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags "-s -w" -o /out/loadgen ./cmd/loadgen
 
 # ---- runtime stage ------------------------------------------------------------
-FROM alpine:3.22
+FROM alpine:3.25
 RUN apk add --no-cache ca-certificates wget \
  && addgroup -S app && adduser -S -G app -H -s /sbin/nologin app
 WORKDIR /app
