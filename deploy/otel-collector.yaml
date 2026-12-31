@@ -1,0 +1,25 @@
+# Minimal OpenTelemetry Collector used by the optional "tracing" Compose profile.
+# It receives OTLP/HTTP traces from the gateway and mocks and prints them to
+# the container log. Swap the exporter for your backend of choice in a real
+# setup.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+processors:
+  batch: {}
+
+exporters:
+  debug:
+    verbosity: basic
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [debug]

@@ -1,0 +1,121 @@
+# Demo route configuration for go-api-gateway.
+#
+# Every route is validated at startup; an invalid file stops the gateway with
+# an actionable error. config/routes.yaml targets the local mock upstream on
+# http://localhost:9001; deploy/routes.compose.yaml is the same document with
+# only that host replaced by the Compose service name (mock-upstream). A test
+# keeps the two files in sync, so edit config/routes.yaml and regenerate the
+# Compose copy by replacing the host.
+version: 1
+
+defaults:
+  timeout: 10s
+  max_request_body_bytes: 1048576
+  max_response_body_bytes: 4194304
+  retry:
+    max_attempts: 1
+    base_backoff: 50ms
+    max_backoff: 500ms
+  circuit_breaker:
+    enabled: false
+    failure_threshold: 5
+    open_timeout: 10s
+    half_open_max_requests: 1
+
+routes:
+  # Public passthrough used by the load test. No auth, no rate limit.
+  - id: echo
+    description: Public echo passthrough (load-test target)
+    match:
+      path_prefix: /api/echo
+      methods: [GET, POST, PUT, PATCH, DELETE]
+    upstream:
+      url: http://localhost:9001/echo
+      rewrite_prefix: true
+    auth:
+      mode: none
+    headers:
+      remove_request: [X-Internal-Debug]
+
+  # JWT-protected orders API with per-client rate limit and identity forwarding.
+  - id: orders
+    description: Orders API (JWT, user or admin role)
+    match:
+      path_prefix: /api/orders
+      methods: [GET, POST]
+    upstream:
+      url: http://localhost:9001/orders
+      rewrite_prefix: true
+    auth:
+      mode: jwt
+      required_roles: [user, admin]
+      forward_identity: true
+    rate_limit:
+      per_client:
+        requests: 20
+        window: 1m
+    max_request_body_bytes: 16384
+
+  # Retries transient upstream failures for safe GET requests.
+  # Try: /api/flaky?key=demo-1&fail_first=2
+  - id: flaky
+    description: Flaky upstream with bounded safe retries
+    match:
+      path_prefix: /api/flaky
+      methods: [GET]
+    upstream:
+      url: http://localhost:9001/flaky
+      rewrite_prefix: true
+    auth:
+      mode: none
+    retry:
+      max_attempts: 3
+
+  # Upstream waits about a second; the route gives up after 500ms.
+  - id: slow
+    description: Slow upstream behind a 500ms route timeout
+    match:
+      path_prefix: /api/slow
+      methods: [GET]
+    upstream:
+      url: http://localhost:9001/slow
+      rewrite_prefix: true
+    auth:
+      mode: none
+    timeout: 500ms
+
+  # Upstream always returns 500; three consecutive failures open the breaker.
+  - id: unreliable
+    description: Always-failing upstream behind a circuit breaker
+    match:
+      path_prefix: /api/unreliable
+      methods: [GET]
+    upstream:
+      url: http://localhost:9001/fail
+      rewrite_prefix: true
+    auth:
+      mode: none
+    circuit_breaker:
+      enabled: true
+      failure_threshold: 3
+      open_timeout: 5s
+      half_open_max_requests: 1
+
+  # Tight per-client limit plus a shared per-route ceiling.
+  - id: limited
+    description: Echo behind per-client and per-route rate limits
+    match:
+      path_prefix: /api/limited
+      methods: [GET]
+    upstream:
+      url: http://localhost:9001/echo
+      rewrite_prefix: true
+    auth:
+      mode: none
+    rate_limit:
+      per_client:
+        requests: 5
+        window: 1m
+      per_route:
+        requests: 30
+        window: 1m
