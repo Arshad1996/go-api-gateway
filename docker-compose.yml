@@ -85,7 +85,7 @@ services:
       retries: 12
 
   redis:
-    image: redis:7-alpine
+    image: redis:8-alpine
     # Rate limit counters are ephemeral by design: no volume, no persistence.
     command: ["redis-server", "--save", "", "--appendonly", "no"]
     ports:
